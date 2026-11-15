@@ -4,8 +4,8 @@ A versioned, interview-focused handbook for **senior backend and data-platform e
 roles. It preserves interactive study sessions, tracks progress honestly, and follows a
 fixed 14-day preparation sequence without duplicating your existing Spark curriculum.
 
-> **Current focus:** Agentic AI foundations—tools, MCP, RAG, LangChain/LangGraph, security,
-> approval, evaluation, and reliability—are documented as conceptually studied. Independent Python
+> **Current focus:** Agentic AI foundations—LLMs/embeddings, tools, MCP, RAG, LangChain/LangGraph,
+> durable recovery, testing/evaluation, capacity, deployment, and reliability—are documented as conceptually studied. Independent Python
 > implementation and architecture mocks remain pending. Spring Security / OAuth2 Resource Server /
 > JWT verification and authorization also remains an undelivered dedicated lesson. The fixed roadmap
 > sequence is unchanged.
@@ -37,7 +37,7 @@ fixed 14-day preparation sequence without duplicating your existing Spark curric
 | [`docs/books/`](docs/books/index.md) | **Three-book Core Java** (Mastery, Interview Companion, Production Playbook) for Modules 4–9 |
 | [`docs/java/`](docs/java/index.md) | Core Java hub (legacy lesson paths stub to Books) |
 | [`docs/concurrency/`](docs/concurrency/index.md) | Java concurrency curriculum (24-lesson sequence) |
-| [`docs/agentic-ai/`](docs/agentic-ai/index.md) | Agentic AI foundations and production controls (conceptual study; practice pending) |
+| [`docs/agentic-ai/`](docs/agentic-ai/index.md) | Agentic AI foundations, production architecture, and controls (conceptual study; practice pending) |
 | [`docs/spring-microservices/`](docs/spring-microservices/index.md) | Spring Boot and microservice reliability |
 | [`docs/distributed-systems/`](docs/distributed-systems/index.md) | System design and distributed patterns |
 | [`docs/kafka/`](docs/kafka/index.md) | Kafka for interviews |

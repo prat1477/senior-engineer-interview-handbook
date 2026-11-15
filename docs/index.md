@@ -21,7 +21,7 @@ Modules 1–10 you already completed elsewhere.
 2. Open the fixed [14-day roadmap](14-day-roadmap.md).
 3. Core Java: [The Three Books](books/index.md). Module 1 object-model lessons are in progress (records still planned). Modules 2–9 are covered.
    Legacy [`docs/java/`](java/index.md) URLs stub to the books.
-4. Study [Agentic AI foundations](agentic-ai/index.md) for tool, RAG, graph, security, and reliability concepts; hands-on implementation remains separate.
+4. Study [Agentic AI foundations and production architecture](agentic-ai/index.md) for LLM/RAG, tools, graphs, durable recovery, testing/evaluation, capacity, security, and deployment reasoning; hands-on implementation remains separate.
 5. Track honesty in [PROGRESS.md](PROGRESS.md).
 
 ## Reading map

@@ -12,7 +12,7 @@ Update this file after each study session. Status meanings:
 | **Needs revision** | Studied but you want another pass |
 
 **Last updated:** 2026-11-15
-**Current position:** Agentic AI foundations—LLM/application boundaries, tools, MCP, RAG, structured output, security, LangChain/LangGraph, multi-agent coordination, evaluation, bounded loops, retries, and timeout/idempotency reasoning—are **discussed / conceptually understood**. Independent Python implementation and end-to-end agent validation remain pending. Spring Security / OAuth2 Resource Server / JWT verification and authorization also remains an undelivered dedicated lesson. See [the Agentic AI track](docs/agentic-ai/index.md) and [mastery matrix](docs/tracking/mastery-matrix.md).
+**Current position:** Agentic AI conceptual preparation and the four-question mock are **complete**: LLM/application boundaries, tools, MCP, RAG, structured output, security, LangChain/LangGraph, multi-agent coordination, testing/evaluation strategy, bounded loops, retries, and timeout/idempotency reasoning are documented and conceptually understood. The guided LangGraph recovery exercise was completed with guidance. Independent Python implementation, real-model evaluation experiments, durable restart testing, and end-to-end production-grade validation remain pending. Spring Security / OAuth2 Resource Server / JWT verification and authorization also remains an undelivered dedicated lesson. See [the Agentic AI track](docs/agentic-ai/index.md) and [mastery matrix](docs/tracking/mastery-matrix.md).
 
 ### Three-book rewrite (layout vs depth)
 
@@ -213,7 +213,7 @@ Coverage below is lesson status. Scores are in the [mastery matrix](docs/trackin
 
 | Track | Status |
 | --- | --- |
-| Agentic AI | **In progress** ([foundations, tools, MCP, RAG, LangChain/LangGraph, security, multi-agent coordination, and reliability](docs/agentic-ai/index.md) **discussed / conceptually understood**; independent Python implementation, end-to-end graph, deployment, and organizational project claims remain pending/not established) |
+| Agentic AI | **Conceptual preparation complete; independent implementation pending** ([LLM/embedding fundamentals, tools, MCP, RAG, LangChain/LangGraph, durable recovery, testing/evaluation, capacity, and reliability](docs/agentic-ai/index.md); four-question mock complete; independent Python implementation, end-to-end graph, deployment, and organizational project claims remain pending/not established) |
 | Spring Boot and microservices | **In progress** ([IoC / DI](docs/spring-microservices/01-ioc-and-dependency-injection.md), [production PR review / caching](docs/spring-microservices/02-production-pr-review-caching-and-resilience.md), and [internals / transactions / JPA / JDBC](docs/spring-microservices/03-spring-boot-internals-transactions-jpa.md) **Explained and understood**; Spring Security/JWT and independent validation remain pending) |
 | Distributed systems and system design | **In progress** ([DB concurrency](docs/distributed-systems/database-concurrency-and-isolation.md), [locks / Scylla](docs/distributed-systems/distributed-locks-fencing-and-scylladb.md), and [database scaling / CQRS](docs/distributed-systems/database-scaling-replication-and-cqrs.md) **Explained and understood**; broader design track **Planned**) |
 | Kafka | **In progress** ([ordering, idempotency, and outbox foundations](docs/kafka/index.md) documented; tuning and implementation practice pending) |
@@ -285,14 +285,18 @@ This documents architecture learning and reasoning evidence without converting i
 
 | Area | Evidence-based status | What remains |
 | --- | --- | --- |
-| LLM/application boundary, tool calling, MCP, RAG, and structured outputs | **Discussed / conceptually understood** | Implement a minimal authorized read-only LangChain tool agent. |
+| LLM/token/embedding fundamentals, tool calling, MCP, RAG, semantic chunking, and structured outputs | **Discussed / conceptually understood** | Implement a minimal authorized read-only LangChain tool agent and evaluate a real retrieval corpus. |
 | Prompt injection, trusted identity, authorization, and human approval | **Discussed / conceptually understood** | Build an approval/resume exercise with permission revalidation. |
-| `StateGraph`, partial state updates, conditional edges, reducers, subgraphs, fan-out/fan-in | **Good conceptual reasoning demonstrated** | Implement and explain a complete graph independently. |
-| Partial failures, aggregator evidence, semantic/domain evaluation, LLM-as-a-judge limits | **Good conceptual reasoning demonstrated** | Produce and test typed specialist outputs and an evaluation rubric. |
-| Bounded investigation loops, retry classification, timeout/idempotency | **Good conceptual reasoning demonstrated** | Implement bounded budgets, persistence, reconciliation, and fault tests. |
+| `StateGraph`, partial state updates, conditional edges, reducers, subgraphs, fan-out/fan-in, conversation/thread semantics | **Good conceptual reasoning demonstrated** | Implement and explain a complete graph independently. |
+| Partial failures, aggregator evidence, semantic/domain evaluation, LLM-as-a-judge limits, Pytest/LangGraph/LangSmith testing strategy | **Conceptually complete** | Implement a test suite, frozen-evidence dataset, and real evaluation experiment independently. |
+| Bounded investigation loops, retry classification, timeout/idempotency, queue/checkpoint recovery, RPM/TPM, and deployment controls | **Good conceptual reasoning demonstrated** | Implement bounded budgets, PostgreSQL persistence, reconciliation, global admission, and fault tests. |
+| Guided LangGraph recovery exercise (`InMemorySaver`, failed sibling branch, same `thread_id` resume) | **Completed with guidance** | Repeat with a persistent checkpointer and actual process restart; do not treat in-memory recovery as durable proof. |
+| Four-question Agentic AI mock (architecture; RAG/MCP/security; reliability; evaluation/costs) | **Completed** | Use feedback to practise concise independent delivery and implementation follow-through. |
 | Production AI deployment or organizational RAG implementation | **Not established** | Do not claim this experience without verified work and evidence. |
 
-**Independent practice queue:** minimal LangChain tool-calling agent; LangGraph conditional routing; parallel reducer branches; bounded investigation loop; persistent checkpointer and HITL approval; fault/retry handling; independent architecture interview exercise.
+**Documentation note:** the in-memory guided failure-recovery exercise was completed with guidance. It demonstrates logical pending-write recovery only; it is not independent implementation evidence and does not prove restart durability.
+
+**Independent practice queue:** minimal LangChain tool-calling agent; LangGraph conditional routing; parallel reducer branches; bounded investigation loop; PostgreSQL checkpointer and HITL approval; real process-crash/recovery test; authenticated document-level retrieval; Pytest/LangGraph test suite; frozen-evidence LangSmith evaluation; global RPM/TPM admission; fault/retry handling; independent architecture interview exercise.
 
 **Next session:** API timeout/idempotency follow-up; focused Spring Boot resilience toolkit; remaining Agentic AI production reliability; engineering story preparation; independent Python/Java coding; complete system-design practice and mock interview.
 

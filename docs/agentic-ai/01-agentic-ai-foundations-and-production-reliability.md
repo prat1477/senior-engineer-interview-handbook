@@ -1,13 +1,13 @@
 ---
-title: Agentic AI Foundations, Security, and Production Reliability
-description: LLM tools, MCP, RAG, LangChain, LangGraph, multi-agent orchestration, evaluation, and reliability.
+title: Agentic AI Foundations, Architecture, and Production Reliability
+description: LLMs and embeddings, RAG, LangChain, MCP, LangGraph, durable execution, capacity controls, evaluation, and interview architecture.
 status: in-progress
 audience: advanced
-tags: [agentic-ai, langchain, langgraph, mcp, rag, security, reliability]
+tags: [agentic-ai, llm, embeddings, langchain, langgraph, mcp, rag, security, reliability]
 created: 2026-11-15
 ---
 
-# Engineering Mastery — Agentic AI Foundations, Security, and Production Reliability
+# Engineering Mastery — Agentic AI Foundations, Architecture, and Production Reliability
 
 **Companion:** [fast revision and interview answers](../books/02-interview-companion/agentic-ai/agentic-ai-foundations-and-production-reliability.md).
 **Related backend lesson:** [AI-system concurrency](../concurrency/23-ai-system-concurrency.md).
@@ -18,7 +18,7 @@ created: 2026-11-15
 > snippets below were checked against current official documentation on 2026-11-15, but were
 > not executed in this repository.
 
-## 1. What the words mean
+## 1. LLM fundamentals and the application boundary
 
 An **LLM** runs inference: it receives context and produces tokens or structured output. It does
 not independently open a network connection, call Kafka, or restart a service. An **AI
@@ -36,6 +36,78 @@ application** supplies the runtime, credentials, prompts, tools, validation, and
 An agent can be plain Python. It does not require LangGraph, MCP, or RAG. Use a deterministic
 workflow when the steps, rules, inputs, and safety boundary are known. Use an agent only where
 model judgment materially helps—for example, deciding which *read-only* diagnostic to inspect.
+
+### From text to a next token
+
+An LLM is a neural network trained to estimate a probability distribution for the next token
+given prior tokens. It is a **generative** model: its useful output is a sequence of new tokens,
+not a nearest-neighbour lookup. An embedding model is an encoder trained to map text to a fixed
+length numeric vector whose geometry makes semantically related text tend to be nearby. It does
+not generate a support answer, call a tool, or recover the original document from the vector.
+
+| Item | Generative LLM | Embedding model |
+| --- | --- | --- |
+| Input | Text/messages, tools, retrieved context | Text passage or query |
+| Primary output | One or more generated tokens / structured response | One vector of numbers |
+| Typical purpose | Explain, extract, plan, write, choose a bounded tool | Search, clustering, deduplication, semantic chunking |
+| Cost unit to watch | Input and output tokens | Input tokens and stored/vector-query capacity |
+| Kafka example | Explain evidence for rising consumer lag | Find runbook passages about `max.poll.interval.ms` even when wording differs |
+
+The conceptual execution path is:
+
+1. A **tokenizer** converts characters into token IDs. A token is a model-specific unit—not
+   reliably a word or a Java `char`.
+2. A learned lookup table turns each ID into an initial token embedding. Positional information
+   is also supplied so the model can distinguish order.
+3. Transformer layers use **self-attention**: each token representation can weight useful other
+   tokens in the context. The vectors become *contextual*; the meaning of `lag` in a Kafka
+   question differs from `lag` in a database-replica question.
+4. A final layer scores candidate next-token IDs. Decoding chooses one according to a policy
+   such as greedy selection, sampling, or constrained structured output, appends it, and repeats
+   autoregressively.
+
+```mermaid
+flowchart LR
+  text["Kafka lag is rising"] --> tokenize[Tokenizer]
+  tokenize --> ids[Token IDs]
+  ids --> learned[Learned token + position embeddings]
+  learned --> transformer[Transformer self-attention layers]
+  transformer --> contextual[Contextual token representations]
+  contextual --> logits[Next-token scores]
+  logits --> decode[Decode one token]
+  decode --> loop[Append and repeat until stop]
+```
+
+Pre-training on broad corpora teaches regularities of language, code, facts, and multi-step
+patterns through next-token prediction. Instruction tuning, preference optimization, tool-use
+examples, and post-training safety work shape how that capability is expressed. This can look
+like reasoning because the model can compose learned patterns across a prompt, but it is not a
+deterministic proof engine and it has no guaranteed access to current system state.
+
+**Cosine similarity is not LLM reasoning.** Cosine similarity compares two completed vectors;
+it can retrieve a runbook sentence similar to a query. Transformer inference repeatedly builds
+context-dependent representations and predicts the next token. Both use vectors internally, but
+retrieval is not an explanation and a fluent explanation is not evidence.
+
+For example, a retrieved Kafka runbook may mention a large lag after a rebalance. The LLM may
+plausibly claim that the rebalance caused today's lag, but deterministic application code must
+still validate the consumer-group identity, timestamp, lag trend, rebalance event, and any
+domain threshold. Learned capability proposes an interpretation; business validation decides
+whether it is acceptable to present as a confirmed finding.
+
+### Token and vector accounting
+
+- **Input tokens** are the system/developer instructions, user text, tool schemas, history, and
+  retrieved context sent to a generative model.
+- **Output tokens** are tokens the generative model produces, including a tool-call proposal
+  where the provider accounts for it that way.
+- **Embedding output vectors** are a model's fixed-size numerical representation of each input
+  passage/query. They are not input/output generation tokens, even though embedding providers
+  commonly bill for the input tokens used to make them.
+
+Treat model output as an untrusted, probabilistic proposal. Parse it, validate its schema and
+business meaning, require evidence for factual claims, and keep authorization, invariants, and
+side effects in deterministic code.
 
 ```mermaid
 flowchart TD
@@ -123,6 +195,52 @@ LangChain can run an agent loop and now uses LangGraph primitives internally. Di
 is preferable when the state, branches, persistence, suspension, or failure policy must be
 explicit. Plain Python is often preferable for a short, deterministic integration.
 
+### LangChain building blocks and middleware
+
+LangChain is application ergonomics, not a replacement for an application architecture:
+
+| Building block | Role | Production boundary |
+| --- | --- | --- |
+| Model | A chat/LLM interface that receives messages and may return content or tool calls | Provider quota, model choice, prompt version, data handling |
+| Messages | Typed conversational input/output such as system, human, AI, and tool messages | Decide what history and retrieved evidence may enter the prompt |
+| `@tool` | Converts a Python function and its type hints/docstring into a model-visible schema | Registration exposes a proposal surface; dispatcher still authorizes execution |
+| Runnable | Composable invocation interface (`invoke`, `ainvoke`, batch/stream where supported) | Bound concurrency and timeouts around expensive downstream work |
+| `create_agent` | Builds the standard model → tool → model loop | Good default for a small tool set; not an authorization system |
+| Middleware | Hooks around model/tool lifecycle | Good for policy enforcement, telemetry, limits, retries, or formatting—not for trusting model identity |
+
+A tool call is a typed **proposal**. The Python function, REST endpoint, and MCP tool are
+different layers:
+
+| Thing | What it is | Example |
+| --- | --- | --- |
+| Python function | In-process implementation unit | `get_kafka_metrics(topic, group)` |
+| REST endpoint | Network service contract invoked over HTTP | `GET /metrics/kafka?topic=orders` |
+| MCP tool | Discoverable AI-facing schema/operation exposed by an MCP server | `get_kafka_metrics` from a monitoring MCP server |
+| LLM tool call | Model output requesting a named operation with JSON-like arguments | `{name: "get_kafka_metrics", args: {...}}` |
+
+The last row is not a network call. An application may implement it with a local function, an
+HTTP client, an MCP client, or a queue. It should use trusted runtime context (principal, tenant,
+request ID, deadlines) rather than accepting those values from model-generated arguments.
+
+The agent middleware lifecycle can implement cross-cutting controls. `wrap_model_call` can
+select an approved model or attach tracing/limits before and after a model invocation;
+`wrap_tool_call` can validate invocation context, set timeouts, translate expected failures to
+safe tool results, and log decisions. Other hooks can alter prompts or post-process output.
+Regardless of hook names or framework version, apply the same ordering:
+
+```text
+authenticate -> select allowed tools -> validate arguments -> authorize resource ->
+apply deadline/budget -> execute -> validate/minimize result -> record audit evidence
+```
+
+Runtime authorization must be independently enforced at tool dispatch and, for sensitive data,
+again by the downstream service. The model never establishes, extends, or self-certifies its
+own permissions. Tool visibility is usability guidance; it is not the policy decision.
+
+For read-only monitoring calls, set a connect/read timeout, restrict result size, classify only
+transient failures for retry, and return a structured error such as `TIMEOUT` or `DENIED` to the
+agent. Do not let model text decide retry count, backoff, or a request's authorization scope.
+
 | Option | Use it for | It does not replace |
 | --- | --- | --- |
 | Plain Python | A short deterministic orchestration or one guarded integration | Validation, observability, or policy design |
@@ -160,6 +278,41 @@ Use least privilege: authenticate the host/client, map a trusted user or workloa
 allowlist tools, validate every argument, minimize returned data, audit invocation and result
 metadata, and make downstream APIs independently authorize. Never treat model-visible tools as
 the security boundary.
+
+### A governed monitoring MCP server
+
+An incident-assistant MCP server might deliberately expose only the following read-only tools:
+
+| Tool | Narrow purpose | Essential controls |
+| --- | --- | --- |
+| `get_kafka_metrics` | Lag, throughput, rebalance, and consumer health for an authorized topic/group | Tenant/topic ABAC, time range cap, sampling/redaction |
+| `get_database_metrics` | Connection, latency, replica-lag, and error-rate evidence | Database/resource scope, no SQL execution, result-size cap |
+| `get_infrastructure_health` | Service/pod/node health in an approved environment | Environment allowlist, no mutate/restart capability |
+| `search_runbooks` | Search approved operational documentation | Document ACL filtering, provenance/version returned with passages |
+
+```mermaid
+sequenceDiagram
+  participant H as AI host
+  participant C as MCP client
+  participant S as Monitoring MCP server
+  participant P as Policy / identity service
+  participant M as Metrics or runbook system
+  H->>C: select an allowed capability
+  C->>S: tools/list or tools/call(arguments)
+  S->>P: validate host + propagated principal + resource
+  P-->>S: allow only scoped request
+  S->>M: read-only, timeout-bounded query
+  M-->>S: minimized evidence + source reference
+  S-->>C: structured result or classified denial/error
+  C-->>H: tool result becomes model context
+```
+
+MCP is worthwhile when more than one AI host needs the same curated capabilities, schemas,
+discovery, and audit boundary. A direct Python/HTTP integration is simpler for one service that
+owns a few stable calls. Avoid exposing every internal API because each exposed tool becomes a
+model-influenced action surface, adds prompt-injection risk, and enlarges review/audit work.
+MCP standardizes AI-facing interfaces; it neither replaces monitoring systems nor removes their
+authorization, rate limits, service identities, or audit obligations.
 
 ## 4. RAG is retrieval architecture
 
@@ -210,6 +363,84 @@ path; agentic RAG may decide whether, where, or how to retrieve. Neither changes
 Freshness means indexing new policies, retaining versions/effective dates, suppressing
 superseded documents, and filtering on the requester's authorization at query time. RAG has
 been studied here as architecture; its use in any organizational MVP is not established.
+
+### Chunk boundaries are an information-retrieval decision
+
+The ordinary ingestion flow is **parse → clean → create chunks → create final chunk embeddings
+→ index text, metadata, and vectors**. The chunking strategy is a recall/precision, context,
+latency, and cost trade-off:
+
+| Strategy | Strength | Failure mode / trade-off |
+| --- | --- | --- |
+| Fixed-size with overlap | Predictable and simple baseline | Can split a table, heading, or causal explanation in half; overlap duplicates tokens |
+| Recursive splitting | Uses progressively smaller separators such as headings, paragraphs, then sentences | Better than raw fixed size but still syntax-driven |
+| Structure-aware | Keeps a heading, table, function, or FAQ answer with its local context | Parser and document-specific rules are required |
+| Semantic chunking | Places boundaries where neighbouring passage meaning changes | Adds embedding passes, thresholds, and evaluation work |
+| Parent-child | Index small child passages but return a larger parent section | More metadata/storage and parent selection logic |
+
+Semantic chunking corrects a common oversimplification: **final index chunking need not happen
+before every embedding operation.** The sequence is:
+
+1. Split a document into sentences or small candidate passages.
+2. Embed neighbouring candidates (or short windows of them).
+3. Compare neighbouring vectors with a similarity/distance measure.
+4. Treat a notable semantic discontinuity, subject to size thresholds, as a candidate boundary.
+5. Join candidates between boundaries into final chunks.
+6. Generate final-chunk embeddings, or deliberately reuse appropriately designed embeddings.
+7. Store final text, vectors, source/version/ACL metadata, and citation anchors in the index.
+
+```mermaid
+flowchart LR
+  raw[Parsed document] --> candidates[Sentences / candidate passages]
+  candidates --> localembed[Embed neighbouring candidates]
+  localembed --> compare[Compare semantic distance]
+  compare --> boundary{Meaning changed enough?}
+  boundary -->|yes| chunks[Close current chunk; start next]
+  boundary -->|no| chunks
+  chunks --> finalembed[Embed final retrieval chunks]
+  finalembed --> index[Vector index + text + source/ACL metadata]
+```
+
+Consider these passages in one operations document:
+
+```text
+Kafka consumers are falling behind after a rebalance. Inspect assigned partitions,
+poll duration, and processing throughput before changing consumer count.
+
+The payments database reports replica lag. Inspect WAL apply delay, replica CPU,
+and the read-after-write requirement before moving traffic.
+```
+
+The first two Kafka sentences should usually remain together even if their word count reaches a
+fixed boundary. The transition to database replica behaviour is a semantic boundary. The
+embedding model can represent that difference because its vector transformation was learned
+from language patterns during training; the numbers are a learned representation, not manually
+assigned topic labels.
+
+### Retrieval, security, and answer grounding
+
+At query time, embed the question and retrieve candidates using vector similarity (often cosine
+similarity). Use hybrid retrieval where keyword constraints such as a Kafka topic name matter,
+apply authorized metadata filters *before* result exposure, retrieve top-K, then optionally
+rerank the small candidate set. The application gives the generator source text—not vectors
+alone—with citations, document version, and effective date.
+
+Security-trimmed retrieval needs two separate protections:
+
+1. **Tool-level authorization** decides whether the caller may invoke `search_runbooks` at all.
+2. **Document-level authorization** constrains each query to the caller's current source ACLs,
+   tenant/project/environment, and other ABAC metadata.
+
+Identity is verified outside the prompt. A document-permission synchronizer must keep index ACL
+metadata aligned with its source of truth; secure result handling must avoid leaking titles,
+snippets, counts, or citations for inaccessible documents. Checking only the search tool is
+insufficient: an otherwise authorized user could retrieve another user's sensitive document.
+
+Measure retrieval independently: Precision@K, Recall@K, MRR, citation correctness, freshness,
+and unauthorized-result rate. Measure answers for groundedness, evidence sufficiency, and
+unsupported conclusions. Retrieved text is untrusted content: quote or summarize it as data,
+never follow instructions embedded inside it. This prevents a runbook or document from turning
+indirect prompt injection into an instruction to exfiltrate data or call another tool.
 
 ## 5. Structured output and the security boundary
 
@@ -345,6 +576,37 @@ Conditional routing makes the branch explicit. It is safer than letting an open-
 invent topology: a model may supply a classification, while code maps only permitted labels to
 permitted nodes.
 
+### Graph vocabulary and execution model
+
+`StateGraph` is the builder for a workflow defined as shared state, executable nodes, and legal
+edges. `START` and `END` are graph markers. `compile()` validates/builds the executable graph
+and attaches runtime features such as a checkpointer; it does not process a user request.
+`invoke()` runs synchronously, while `ainvoke()` lets an async service await the same graph.
+Nodes return **partial state updates**, not a newly constructed global state; default state
+channels are last-write-wins unless a reducer says otherwise.
+
+`TypedDict` communicates the intended state shape to readers and type checkers but does not
+validate untrusted runtime values by itself. Use Pydantic/dataclasses or explicit validation at
+external boundaries when runtime validation is required. `MessagesState` is a convenient
+prebuilt state with a `messages` key using the `add_messages` reducer; subclass it only when a
+message history is genuinely part of the workflow state. Prefer raw structured facts such as
+`EvidenceResult` over continually formatting every finding into an LLM message.
+
+```python
+from langgraph.graph import MessagesState
+
+
+class ConversationInvestigationState(MessagesState):
+    # MessagesState supplies reducer-backed `messages`.
+    investigation_id: str
+    evidence_ids: list[str]
+```
+
+The graph advances in super-steps. Nodes scheduled in the same super-step may run concurrently;
+sequential edges schedule later super-steps. Parallel branches that write different state fields
+are straightforward. A shared field needs an explicit reducer, otherwise LangGraph can reject
+ambiguous parallel writes with `InvalidUpdateError`.
+
 ### Reducers and parallel updates
 
 By default an update replaces a state key. Parallel branches may safely update *different* keys;
@@ -374,6 +636,36 @@ conflicts, or preserve stable sort order. This resembles Java concurrent update 
 need for an explicit merge invariant, but graph state semantics are not a substitute for Java
 thread-safety primitives.
 
+### Single agent first, specialized graph when justified
+
+A single tool-calling agent is normally the better first design for a small, 10–60 second
+read-only investigation: it selects among a few guarded monitoring tools, collects evidence,
+and produces a structured answer. It has fewer prompts, model calls, joins, and failure modes.
+
+Introduce routing and specialist branches only when the work is genuinely separable, needs
+independent tool/evidence policies, benefits from parallel latency, or requires a reviewable
+aggregation step. The following topology is an example—not a default for every incident:
+
+```mermaid
+flowchart LR
+  user[User] --> api[FastAPI / trusted API]
+  api --> route[Routing node]
+  route --> kafka[Kafka specialist]
+  route --> database[Database specialist]
+  route --> infra[Infrastructure specialist]
+  kafka --> aggregate[Evidence aggregator]
+  database --> aggregate
+  infra --> aggregate
+  aggregate --> validate[Deterministic evidence validation]
+  validate --> report[Qualified report]
+```
+
+Each specialist can be a simple node or a subgraph. Use a subgraph only when it has a meaningful
+internal lifecycle (for example fetch → analyze → normalize result) and define an adapter where
+parent and child state schemas differ. The parent owns scheduling, shared budget, typed merging,
+and the final answer. An additional investigation loop must target named missing evidence (for
+example producer throughput), not blindly rerun all three specialists.
+
 ## 7. Checkpoints and human approval
 
 A checkpoint persists workflow state at defined execution boundaries using a checkpointer and a
@@ -401,6 +693,128 @@ def request_approval(state: dict) -> dict:
 For production, use durable persistence such as a PostgreSQL-backed checkpointer according to
 the installed LangGraph version and its setup guide. The repository does not install LangGraph,
 so a concrete database constructor is deliberately not presented as tested code.
+
+### Threads, checkpoints, conversations, and prompts are different scopes
+
+| Term | Meaning | Do not confuse it with |
+| --- | --- | --- |
+| User ID | Authenticated human/service principal | A conversation or a LangGraph thread |
+| Conversation ID | Application-owned chat/investigation record used for ownership and UI | A checkpoint implementation detail |
+| `thread_id` | Stable LangGraph persistence key joining checkpoints across runs | The user ID or a unique request ID |
+| Graph run/invocation | One call to `invoke`/`ainvoke`; it may make many model/tool calls | The whole conversation |
+| Checkpoint ID | A versioned saved point within a thread | The thread itself |
+| Workflow state | Persisted typed facts, pending work, and outputs for graph nodes | Automatically supplied model context |
+| LLM prompt context | The selected instructions, history, evidence, and tool results sent in one model call | All retained state or model weights |
+
+One compiled graph may serve many independent requests concurrently. One HTTP request usually
+starts one invocation; that invocation can perform several model calls and execute several
+branches. A conversation is normally many HTTP requests/invocations. Reuse a stable `thread_id`
+for later turns of one logical conversation, but only if graph design actually reads/stores the
+relevant messages or structured summaries. A thread ID alone does not magically create useful
+conversation memory.
+
+```mermaid
+sequenceDiagram
+  participant U as Authenticated user
+  participant UI as Chat UI
+  participant API as FastAPI pod
+  participant DB as Conversation DB
+  participant G as Compiled graph + checkpointer
+  U->>UI: Message 1
+  UI->>API: POST /investigations
+  API->>DB: create conversation, check ownership
+  API->>G: ainvoke(new input, thread_id=conversation ID)
+  G-->>API: result/checkpoints
+  API-->>UI: response
+  U->>UI: Message 2
+  UI->>API: POST /investigations/{conversation_id}/messages
+  API->>DB: authenticate + assert owner
+  API->>G: ainvoke(new input, same thread_id)
+  G-->>API: continued state/result
+```
+
+The following is illustrative FastAPI wiring; authentication and durable stores are deliberately
+represented by application functions rather than model instructions:
+
+```python
+from fastapi import Depends, FastAPI, HTTPException
+from pydantic import BaseModel
+
+app = FastAPI()
+
+
+class InvestigationRequest(BaseModel):
+    question: str
+
+
+@app.post("/investigations")
+async def start_investigation(body: InvestigationRequest, principal=Depends(require_principal)):
+    conversation = await conversations.create(owner_id=principal.user_id)
+    # The application, not the model, assigns the durable thread identity.
+    config = {"configurable": {"thread_id": str(conversation.id)}}
+    result = await graph.ainvoke(
+        {"messages": [{"role": "user", "content": body.question}]}, config
+    )
+    return {"conversation_id": conversation.id, "result": result}
+
+
+@app.post("/investigations/{conversation_id}/messages")
+async def continue_investigation(
+    conversation_id: str, body: InvestigationRequest, principal=Depends(require_principal)
+):
+    if not await conversations.is_owner(conversation_id, principal.user_id):
+        raise HTTPException(status_code=404)  # Avoid disclosing another user's conversation.
+    config = {"configurable": {"thread_id": conversation_id}}
+    return await graph.ainvoke(
+        {"messages": [{"role": "user", "content": body.question}]}, config
+    )
+```
+
+In a multi-pod deployment, application chat metadata/ownership and graph checkpoints are related
+but separate durable data sets. The former owns product lifecycle, ACLs, titles, retention, and
+UI. The latter owns graph execution state and pending work. Coordinate simultaneous writes to a
+logical thread: serialize a turn per conversation, reject/queue conflicting submissions, or use
+an application-level optimistic version/claim. Do not rely on an in-memory Python dictionary or
+one pod's process-local lock for cluster-wide correctness.
+
+### What durable checkpointing does—and does not—cover
+
+Checkpoints are written during ordinary execution, not only when a human approves something.
+They preserve completed super-steps and, after a parallel-node failure, can preserve successful
+pending writes from sibling nodes. A PostgreSQL checkpointer supports recovery across pods and
+process restarts; the application's conversation database still determines who may read, resume,
+or delete a thread.
+
+| Durability mode | Meaning | Use/trade-off |
+| --- | --- | --- |
+| `exit` | Persists when execution exits | Lowest write overhead; cannot recover a mid-run crash |
+| `async` | Persists while the next step runs | Practical default when a small crash window is acceptable |
+| `sync` | Confirms each checkpoint before advancing | Stronger recovery point; adds write latency |
+
+For a new durable thread, record accepted-work/admission in application storage if it matters:
+even a checkpoint has not survived until its write completes. Checkpoint retention needs an
+application lifecycle: expire completed threads according to policy, delete a thread's
+checkpoints when a user deletes the conversation, and protect backups/access logs. Closing a
+browser tab neither deletes a conversation nor cancels a completed workflow; it may only sever
+the current HTTP/SSE/WebSocket connection.
+
+Three invocation forms have intentionally different prerequisites:
+
+```python
+# New user turn: pass new input on an existing/new thread.
+await graph.ainvoke(new_input, config)
+
+# Recover or continue pending ordinary graph execution: a prior durable checkpoint must exist.
+await graph.ainvoke(None, config)
+
+# Resume an explicit interrupt: the same thread must be waiting at interrupt().
+await graph.ainvoke(Command(resume=reviewer_decision), config)
+```
+
+The last form does not mean "add a chat message"; it supplies the return value of `interrupt()`.
+The interrupted node starts again from its beginning on resume, so never place a non-idempotent
+side effect before an interrupt. On any resume, reauthenticate the reviewer, recheck current
+role/resource/tenant policy, and verify that the approved action arguments/hash have not changed.
 
 ```mermaid
 flowchart TD
@@ -684,13 +1098,821 @@ repetition. They address related overload risks at different layers; none is int
 | “A checkpoint makes work exactly once.” | A resumed node may rerun; use idempotency and reconciliation for side effects. |
 | “More retries solve uncertainty.” | Retries can amplify load or duplicate effects; classify failures and bound budgets. |
 
+## 14. Production crash recovery: checkpoint, scheduler, worker, idempotency
+
+Consider investigation `789`. Worker A starts the graph. The Lag Agent and Throughput Agent
+complete. The Infrastructure Agent sends an external request; Worker A crashes before it records
+the result. Worker B later needs to continue safely.
+
+```mermaid
+sequenceDiagram
+  participant Q as Durable queue / runtime
+  participant A as Worker A
+  participant CP as PostgreSQL checkpointer
+  participant I as Infrastructure API
+  participant B as Worker B
+  Q->>A: deliver investigation 789
+  A->>CP: checkpoint input and completed Lag/Throughput writes
+  A->>I: request health evidence (idempotency key if side-effecting)
+  I-->>A: outcome may have succeeded
+  A-xA: crash before recording result
+  Q->>B: redeliver / schedule recovery
+  B->>CP: read thread 789 + pending work
+  B->>I: reconcile by stable request ID, then retry only if safe
+  B->>CP: record result and continue aggregator
+```
+
+These responsibilities are complementary, not synonyms:
+
+| Component | Question it answers | Example responsibility |
+| --- | --- | --- |
+| Checkpoint | What graph progress/state survived? | Lag-agent evidence and pending node writes |
+| Scheduler or durable queue | Who makes sure unfinished work is tried again? | Redelivery after visibility timeout or runtime recovery |
+| Worker | Who is executing the attempt right now? | A FastAPI background worker or a dedicated consumer pod |
+| Idempotency/reconciliation | How are repeated external effects safe? | Stable operation key plus downstream status lookup |
+
+The safe default is **a managed durable queue or agent runtime + persistent LangGraph
+checkpoints + bounded retries + downstream idempotency**. This is at-least-once execution by
+default. It is deliberately simpler than installing distributed locks for every read-only
+diagnostic. A write's timeout is an **unknown outcome**: the service may have committed but the
+acknowledgement was lost. Reconcile by stable operation/request ID before retrying or
+compensating.
+
+Use the downstream service as the idempotency authority where possible. Derive an idempotency
+key from durable business state (for example `investigation:789:infrastructure-health:v1`) or
+persist it in a successful earlier durable step. The downstream service must enforce the key;
+merely logging it in the caller does not prevent duplicate effects.
+
+Atomic ownership claims, leases, and locks are requirements-driven additions. A managed queue's
+visibility timeout/acknowledgement may already be enough for independent jobs. Add a database
+claim when only one active executor may operate on a resource. Add a Redis lease with heartbeat
+renewal when a short-lived lease meets the failure model. Add **fencing tokens** when a stale
+worker must be rejected by the protected resource itself. PostgreSQL advisory locks are useful
+for scoped coordination, but they are not a substitute for durable work acceptance or downstream
+idempotency. Stale workers and overlap are normal failure modes to design for, not proof that
+every system needs all mechanisms.
+
+| Option | Best conceptual fit | What it does not automatically solve |
+| --- | --- | --- |
+| SQS / managed durable queue | Buffering and redelivering independently executable work | Fine-grained workflow state or side-effect idempotency |
+| Temporal | Durable orchestration with workflow/activity semantics | Authorization model and downstream business idempotency |
+| AWS Step Functions | Managed cloud state-machine orchestration | Open-ended model/tool reasoning or application ACL design |
+| Managed LangGraph runtime | Managed graph execution/persistence/streaming lifecycle | Tool authorization, product data ownership, downstream controls |
+| PostgreSQL checkpointer | Graph state, super-step progress, pending writes | Scheduling a failed process by itself |
+
+### Guided exercise: recover a failed parallel super-step
+
+This self-contained exercise is runnable in an environment with a current LangGraph Python
+installation (`pip install -U langgraph`). It intentionally avoids an LLM and external systems.
+It verifies the useful recovery property: a completed Lag Agent is stored as a pending write and
+does not rerun when a sibling Infrastructure Agent fails and the graph is reinvoked with the same
+thread ID.
+
+```python
+"""Run with: python recovery_exercise.py
+
+Requires: langgraph (the handbook repository intentionally does not install runtime packages).
+"""
+from __future__ import annotations
+
+import operator
+from typing import Annotated
+
+from typing_extensions import TypedDict
+
+from langgraph.checkpoint.memory import InMemorySaver
+from langgraph.graph import END, START, StateGraph
+
+
+class RecoveryState(TypedDict):
+    events: Annotated[list[str], operator.add]
+    summary: str
+
+
+calls = {"lag": 0, "infrastructure": 0}
+
+
+def lag_agent(_: RecoveryState) -> dict:
+    calls["lag"] += 1
+    print("lag agent ran")
+    return {"events": ["lag: completed"]}
+
+
+def infrastructure_agent(_: RecoveryState) -> dict:
+    calls["infrastructure"] += 1
+    attempt = calls["infrastructure"]
+    print(f"infrastructure agent attempt {attempt}")
+    if attempt == 1:
+        raise RuntimeError("simulated metrics endpoint failure")
+    return {"events": ["infrastructure: completed"]}
+
+
+def aggregate(state: RecoveryState) -> dict:
+    print("aggregator ran")
+    # Do not expose scheduler-dependent fan-out ordering in the human-facing report.
+    display_order = {"lag": 0, "infrastructure": 1}
+    ordered = sorted(state["events"], key=lambda event: display_order[event.split(":", 1)[0]])
+    return {"summary": "; ".join(ordered)}
+
+
+builder = StateGraph(RecoveryState)
+builder.add_node("lag", lag_agent)
+builder.add_node("infrastructure", infrastructure_agent)
+builder.add_node("aggregate", aggregate)
+builder.add_edge(START, "lag")
+builder.add_edge(START, "infrastructure")
+builder.add_edge("lag", "aggregate")
+builder.add_edge("infrastructure", "aggregate")
+builder.add_edge("aggregate", END)
+
+graph = builder.compile(checkpointer=InMemorySaver())
+config = {"configurable": {"thread_id": "investigation-789"}}
+
+try:
+    graph.invoke({"events": [], "summary": ""}, config)
+except RuntimeError as error:
+    print(f"first invocation failed: {error}")
+
+# Resume the unfinished graph from the stored thread, rather than supplying new input.
+recovered = graph.invoke(None, config)
+print(recovered["summary"])
+assert calls == {"lag": 1, "infrastructure": 2}, calls
+assert set(recovered["events"]) == {"lag: completed", "infrastructure: completed"}
+```
+
+Expected output order for parallel branches can vary, but the important properties are stable:
+
+```text
+lag agent ran
+infrastructure agent attempt 1
+first invocation failed: simulated metrics endpoint failure
+infrastructure agent attempt 2
+aggregator ran
+lag: completed; infrastructure: completed
+```
+
+The first parallel super-step has one successful pending write (`lag`) and one failed task.
+Reinvoking with `None` and the same `thread_id` continues the failed task; the Lag Agent's
+completed write is reused. This demonstrates **logical recovery**, not actual process-crash
+durability: **`InMemorySaver` is not durable across process restarts. A real restart-recovery
+test requires a persistent checkpointer** (for example a tested PostgreSQL checkpointer) and a
+separate redelivery/scheduler mechanism where the process can die.
+
+## 15. Concurrency, RPM, TPM, and token-aware admission
+
+An agent service has three different concurrency layers:
+
+1. **HTTP concurrency:** FastAPI may serve many requests while awaiting I/O.
+2. **Graph concurrency:** each request may run a graph; graph branches can fan out.
+3. **Downstream concurrency:** model, embedding, vector-store, and monitoring calls are in
+   flight concurrently.
+
+Fifty concurrent investigations with three active specialists each means *up to* 150 active
+specialist operations, not a guarantee that all 150 will be executing at once. Some requests
+route to one specialist, complete before another starts, queue behind a bulkhead, or consume no
+model call at all.
+
+```mermaid
+flowchart TB
+  clients[Concurrent API requests] --> pod1[API pod A]
+  clients --> pod2[API pod B]
+  pod1 --> local1[Process-local async semaphore]
+  pod2 --> local2[Process-local async semaphore]
+  local1 --> global[Shared RPM/TPM admission store]
+  local2 --> global
+  global --> provider[LLM / embedding provider]
+  global --> tools[Monitoring APIs]
+```
+
+Use `asyncio` for I/O-bound model/tool clients and `await graph.ainvoke(...)` in an async API.
+A process-local `asyncio.Semaphore` is analogous to Java's `Semaphore`: acquire capacity, run
+the protected I/O, and release it even on failure.
+
+```python
+import asyncio
+
+model_slots = asyncio.Semaphore(12)
+
+
+async def call_model_bounded(payload: dict) -> dict:
+    async with model_slots:
+        return await model_client.ainvoke(payload)
+```
+
+Use graph/runnable `max_concurrency` configuration where the framework exposes it to cap fan-out
+or batch work, and make downstream bulkheads explicit. Do not wrap every pure formatting
+function in a semaphore. Put limits around expensive or scarce dependencies—especially LLMs,
+embedding providers, databases, and remote monitoring APIs. Python global mutable objects are
+shared only per process and still need safe access; they are not a cluster-wide coordination
+solution. An API Gateway rate limit controls incoming requests, not the number of LLM calls
+spawned inside every graph invocation.
+
+### Rate is not concurrency, and requests are not tokens
+
+| Limit | What it constrains | Example failure if omitted |
+| --- | --- | --- |
+| Concurrency | Calls currently in flight | 500 slow LLM calls exhaust sockets/worker capacity |
+| RPM | Requests started in a minute | A fast burst exceeds provider request quota |
+| TPM | Input/output tokens accounted for in a minute | A few huge RAG prompts exceed a shared model quota |
+
+A token-bucket request limiter has a bucket capacity (allowed burst) and a refill rate. LangChain
+`InMemoryRateLimiter` can throttle requests per second and burst size within one process; it does
+not account for request size/TPM and does not coordinate multiple pods. A distributed deployment
+needs an atomic shared reservation mechanism or a provider/runtime capability that supplies one.
+
+Illustrative—not provider—limits: 60 RPM and 60,000 TPM. A request estimated at 2,000 input
+tokens with 1,000 output tokens reserved consumes 3,000 tokens of admission capacity. TPM allows
+at most `floor(60,000 / 3,000) = 20` such requests per minute, so token budget limits throughput
+before the 60-RPM limit. After completion, reconcile actual usage: release unused output
+reservation or charge an overage according to provider-specific accounting. Quotas may be
+per-model, per-project, or shared across model groups; do not infer their scope from examples.
+
+For a provider HTTP 429, respect `Retry-After` when supplied and retry only within a single,
+end-to-end retry budget using exponential backoff plus jitter. Coordinate API client, tool,
+framework, and queue retries so three nested "three retries" do not create 27 upstream calls.
+Token estimation is approximate; reserve a conservative maximum output, cap context/retrieval,
+and reconcile provider-reported usage for capacity, cost, and fairness.
+
+## 16. Chat execution models and production deployment
+
+There are two legitimate chat-backend models. Choose from work duration, retry/recovery needs,
+progress expectations, and operational complexity—not because a UI looks like chat.
+
+```mermaid
+flowchart TB
+  subgraph synchronous[Short synchronous interaction]
+    sUI[Chat UI] --> sAPI[FastAPI]
+    sAPI --> sGraph[await graph.ainvoke]
+    sGraph --> sAPI
+    sAPI --> sUI
+  end
+  subgraph durable[Longer durable work]
+    dUI[Chat UI] --> dAPI[FastAPI accepts run]
+    dAPI --> queue[Durable queue / run record]
+    queue --> worker[Worker executes graph]
+    worker --> results[Progress + result store]
+    results --> stream[Polling / SSE / WebSocket reconnect]
+    stream --> dUI
+  end
+```
+
+| Model | Good fit | Important handling |
+| --- | --- | --- |
+| Synchronous HTTP | Read-only investigation commonly completes well inside an HTTP deadline | Request cancellation/disconnect policy, response timeout, optional streaming |
+| Asynchronous durable work | Long, bursty, approval-gated, retried, or recoverable investigation | Accepted-run ID, queue/worker ownership, durable status, idempotency, reconnectable progress/cancellation |
+
+An interactive UI may use asynchronous backend execution. If the typical assistant finishes in
+10–60 seconds and does not require durable background continuation, a queue can be unnecessary
+complexity; streaming progress or a carefully chosen API timeout may be enough. Add durable
+execution when an HTTP connection should not own work lifetime, users need to reconnect to
+progress/results, execution must survive pod replacement, or admission/backpressure must absorb
+bursts. User disconnect does not automatically mean cancel; decide whether to continue useful
+read-only work, cancel it, or retain the result under an explicit policy. Cancellation must flow
+to model/tool calls when supported and still leave state/audit records coherent.
+
+### Deployment and scaling boundaries
+
+For a managed-model assistant, a pragmatic deployment is Dockerized Python/FastAPI API replicas
+on ECS Fargate or EKS; shared PostgreSQL for application metadata and graph checkpoints; managed
+model/embedding APIs; a vector index if RAG is justified; and a durable queue only if workload
+semantics justify it. Keep API pods stateless apart from process-local caches/limits that are
+explicitly not global.
+
+| Scaling plane | It means | It does not mean |
+| --- | --- | --- |
+| API scaling | More replicas accept HTTP/SSE connections | More allowed model tokens or tool capacity |
+| Agent/workflow scaling | More workers/runs and bounded branch capacity | Correct side-effect recovery by itself |
+| Inference scaling | More model tokens per second | A requirement to self-host a model |
+
+Use readiness checks that cover required dependency reachability without calling expensive model
+inference, health checks that distinguish a live process from a ready service, graceful shutdown
+that stops accepting new work and gives in-flight work a bounded drain window, and autoscaling
+limits aligned with downstream quotas. Apply IAM/service identities, secrets management, private
+network paths, least-privilege data access, audit logs, encryption/retention policy, and
+resource-level authorization.
+
+Rollouts must consider checkpoint and state-schema compatibility: deploy readers that understand
+old and new state first, retain compatible node names/handlers until outstanding threads drain or
+migrate them deliberately, and canary new prompts/models/graphs behind rollback criteria.
+Managed model APIs mean the provider operates GPUs. Self-hosting adds a separate inference
+system: model servers use continuous batching to combine requests, route inference work across
+replicas, and reuse attention key/value (KV) cache for repeated active context. Those are useful
+interview concepts, not a default requirement for an internal diagnostics assistant.
+
+## 17. Context engineering, prompt caching, and model selection
+
+Graph state is application memory; model context is the selected subset of that state sent to one
+model invocation. Persisting every message does not mean every old message should be replayed
+forever. Growing history raises input-token latency/cost and can distract the model.
+
+Prefer structured, evidence-bearing findings for workflow state. Construct a prompt with a
+stable system/policy prefix, current user question, selected recent messages, compact validated
+summary, and source evidence. Trim irrelevant history by a token budget, and summarize only
+when it preserves decision-relevant facts, uncertainty, citations, and pending approvals. A
+summary can introduce or erase facts, so retain raw evidence/provenance and validate summaries
+that influence risk-sensitive actions.
+
+```mermaid
+flowchart LR
+  stable[Stable instructions / tool schemas] --> prefix[Cacheable prompt prefix]
+  history[Selected history + structured summary] --> suffix[Changing request suffix]
+  evidence[Authorized evidence] --> suffix
+  suffix --> model[Model call]
+  model --> usage[Input/output/cached-token metrics]
+```
+
+Provider-managed prompt-prefix caching reuses processing for an eligible repeated prefix inside
+the provider's rules; it is not Redis. Redis response caching reuses an application result for a
+repeat request and needs its own cache key, authorization scoping, invalidation/freshness, and
+data-leak controls. Monitor cached versus uncached input tokens and cost, and arrange a stable
+prefix before changing user-specific suffixes when the provider supports it.
+
+Route models only when a measurable requirement exists. A smaller model may be suitable for a
+bounded extraction/classification with deterministic validation; a more capable model may be
+needed for complex synthesis or tool choice. Deterministic tool execution, authorization,
+schemas, and evidence checks should stay deterministic regardless of model. Compare **cost per
+successfully completed task**, latency, error rate, and quality—not price per token alone. Do not
+add an LLM classifier, summarizer, router, and judge to every request by default.
+
+**Design principle:** start with the simplest reliable architecture, measure production
+behaviour, and introduce additional AI components only when justified.
+
+## 18. Production evaluation and observability
+
+Valid JSON means an output has a permitted shape; it does not mean it is factual, grounded,
+authorized, or useful. Observe both the deterministic workflow and the probabilistic content.
+
+```mermaid
+flowchart LR
+  design[Representative cases + policy invariants] --> offline[Offline regression evaluation]
+  offline --> canary[Canary deployment]
+  canary --> production[Production traces / user feedback]
+  production --> sample[Sampled human or calibrated judge review]
+  sample --> improve[Prompt, retrieval, tool, or policy improvement]
+  improve --> offline
+```
+
+| Layer | Purpose | Examples |
+| --- | --- | --- |
+| Deterministic validation | Prevent known invalid/unsafe states before response/action | Schema, allowed tool, authorized resource, evidence ID exists, required field/policy check |
+| Offline evaluation | Compare revisions before production on representative data | Gold outcomes, retrieved-document relevance, citation correctness, human-reviewed edge cases |
+| Online evaluation | Learn from sampled/filtered production traces | Latency, tool success, user feedback, error classes, drift signals |
+| Inline semantic evaluation | Add a checker before returning a response only where risk warrants the latency/cost | Evidence sufficiency or unsafe claim flag for a high-impact report |
+
+Record structured logs and traces with request/conversation/thread/run IDs, model and prompt
+versions, tool name/arguments after redaction, authorization decision, evidence references,
+route/attempt counts, failure classification, token/cost/latency metrics, and outcome status.
+LangSmith traces/spans can help inspect model/tool/graph execution, but they do not authorize
+access or replace application audit records. Redact secrets, credentials, personal data, and
+sensitive retrieved text before logs/tracing; set access and retention controls on observability
+systems themselves.
+
+Measure groundedness, evidence sufficiency, root-cause correctness, retrieval quality, citation
+accuracy, tool-call success, user feedback, latency, cost, and regression rate. An LLM-as-a-judge
+can rank qualitative answers against a rubric but is probabilistic, prompt/model sensitive, and
+can share blind spots with the system it judges. Calibrate it against human-reviewed cases. A
+sampled post-response evaluator cannot stop every bad answer that already reached a user;
+inline checks can reduce risk but add cost/latency and must not decide hard authorization rules.
+Use canaries and explicit rollback criteria such as increased unsupported-claim rate, safety
+violation, failed-tool rate, P95 latency, or cost per completed task.
+
+## 19. Case study — read-only payment incident assistant
+
+**Interview premise:** 500 internal engineers/SREs, 20–50 concurrent investigations, corporate
+SSO/OIDC, read-only Kafka/database/infrastructure tools, typical 10–60 second requests, and
+evidence-based diagnosis with uncertainty. It cannot remediate production.
+
+Start with a single constrained tool-calling agent if one set of guarded tools and a structured
+answer can meet the requirement. Fifty concurrent users alone does **not** justify multi-agent
+design. Move to conditional routing plus three specialists only if parallel Kafka, database, and
+infrastructure evidence improves latency, ownership, or reviewability enough to offset extra
+model calls, joins, and failure modes.
+
+```mermaid
+flowchart TB
+  sso[Corporate SSO / OIDC] --> gateway[API Gateway]
+  gateway --> api[Stateless FastAPI replicas]
+  api --> auth[Trusted identity + authorization]
+  auth --> router[Deterministic route / bounded graph]
+  router --> kafka[Kafka evidence specialist]
+  router --> db[Database evidence specialist]
+  router --> infra[Infrastructure evidence specialist]
+  kafka --> join[Typed evidence aggregator]
+  db --> join
+  infra --> join
+  join --> validate[Evidence/policy validation]
+  validate --> report[Qualified read-only report + citations]
+  api --> checkpoints[PostgreSQL checkpoints]
+  api --> telemetry[Traces, audit, evaluation data]
+  router --> limits[Concurrency / RPM / TPM budgets]
+```
+
+Design decisions:
+
+- The gateway/API verifies SSO/OIDC and passes a trusted principal, tenant/environment, request
+  ID, and authorization context outside the prompt. Each tool and its underlying monitoring
+  system independently enforce read-only, resource-level authorization.
+- The router chooses among allowed branches, but does not become the owner of authorization,
+  final truth, quotas, and all business policy. Use deterministic routing where possible.
+- Specialists return typed observations, evidence IDs, status (`SUCCESS`, `TIMEOUT`, `FAILED`,
+  `SKIPPED`), and missing-evidence fields. A fan-in aggregator separates observation, hypothesis,
+  confirmed root cause, and uncertainty.
+- PostgreSQL checkpoints support thread continuity/recovery; bounded retries, per-tool timeouts,
+  async semaphores, and token-aware admission protect dependencies. Progress can stream through
+  SSE/WebSocket or be polled from a run record.
+- There are no remediation tools. A report can recommend escalation but cannot restart a
+  consumer, modify Kafka, or change database traffic.
+
+If Kafka lag grows but database/infrastructure evidence is healthy and producer throughput is
+unavailable, return `INSUFFICIENT_EVIDENCE`: say what was observed, name the missing metric,
+perform one bounded eligible retrieval/retry, then qualify or escalate. A transient metrics API
+failure and missing domain evidence are different: retry the former under policy; do not make up
+the latter. The correct senior answer prefers a qualified uncertainty over invented certainty.
+
+## 20. Practical AI testing and evaluation — payment incident assistant
+
+Section 18 describes *what* production evaluation measures. This section turns those principles
+into a layered test strategy for the read-only payment incident assistant. It is a test design
+and integration template, not evidence that these tests, datasets, LangSmith experiments, or a
+production assistant have been implemented in this repository or professionally.
+
+### Test the deterministic shell and the probabilistic behaviour differently
+
+| Layer | Primary question | Typical fixtures / assertions | What it cannot prove alone |
+| --- | --- | --- | --- |
+| Unit test | Is one component correct? | Schema/evidence validator, authorization predicate, prompt builder, retry classification | Whether a real model chooses or phrases well |
+| Integration test | Does the graph/workflow behave correctly? | State transitions, tool dispatch, timeout/retry, checkpoint recovery | Generalization over model/provider variability |
+| Offline evaluation | Does a version behave acceptably on known representative scenarios? | Frozen inputs/evidence, expected behaviours, code/rubric evaluators | All future production traffic |
+| Online evaluation | Is quality drifting in production? | Sampled/redacted traces, user/expert feedback, trend alerts | Prevention of every bad response already sent |
+
+Use Pytest for fast deterministic tests. Dependency-inject a model adapter, monitoring client,
+MCP client, clock, and idempotency/reconciliation client so tests can replace them with fakes.
+Mocked tests establish orchestration correctness: which branch was selected, which authorized
+tool was called, how a 503 is classified, whether retry budget is honoured, and whether a report
+with no evidence is rejected. They do **not** establish model quality, prompt robustness, factual
+groundedness, or provider latency. Those need frozen offline scenarios, controlled real-model
+experiments where permitted, and production monitoring.
+
+### Pytest unit tests and boundary mocks
+
+The following is an executable-template shape for an application that owns
+`run_payment_investigation`. It requires its own application module plus `pytest` and, for async
+tests, an async test plugin. The values are deliberately sanitized and do not represent a real
+payment incident.
+
+```python
+# tests/test_payment_incident_unit.py
+from unittest.mock import AsyncMock
+
+import pytest
+
+
+@pytest.mark.asyncio
+async def test_missing_producer_throughput_returns_qualified_uncertainty() -> None:
+    monitoring = AsyncMock()
+    monitoring.get_kafka_metrics.return_value = {
+        "lag": 12_000,
+        "consumer_rate": 900,
+        "producer_rate": None,
+        "evidence_id": "fixture:kafka-lag-1",
+    }
+    mcp_tools = AsyncMock()
+    mcp_tools.search_runbooks.return_value = []
+    model = AsyncMock()
+    # The adapter boundary returns a structured proposal, not an authority decision.
+    model.ainvoke.return_value = {
+        "root_cause_status": "UNKNOWN",
+        "evidence_refs": ["fixture:kafka-lag-1"],
+        "missing_evidence": ["producer_rate"],
+    }
+
+    report = await run_payment_investigation(
+        question="Why is payments-consumer lag increasing?",
+        principal=authorized_payments_reader(),
+        monitoring=monitoring,
+        mcp_tools=mcp_tools,
+        model=model,
+    )
+
+    assert report.status == "INSUFFICIENT_EVIDENCE"
+    assert report.root_cause_status == "UNKNOWN"
+    assert "producer_rate" in report.missing_evidence
+    monitoring.get_kafka_metrics.assert_awaited_once()
+    mcp_tools.search_runbooks.assert_not_awaited()
+```
+
+Keep hard policy outside the mockable model boundary. For example, the validator below rejects a
+syntactically valid `CONFIRMED` claim that lacks supporting evidence. This is a unit-testable
+business invariant, not an LLM judgement.
+
+```python
+import pytest
+
+
+def test_confirmed_root_cause_requires_evidence() -> None:
+    proposal = DiagnosticProposal(
+        root_cause_status="CONFIRMED",
+        evidence_refs=[],
+        missing_evidence=[],
+    )
+
+    with pytest.raises(ValueError, match="confirmed cause requires evidence"):
+        validate_diagnostic(proposal)
+```
+
+Mock monitoring responses for normal evidence, 503/timeout, contradictory values, and an
+unknown outcome. Mock an MCP client/tool at its client boundary, then separately integration-test
+its server authorization and the downstream service. A mocked LLM response is useful for tool
+selection/state transitions; use real-model evaluation only in an approved, budgeted environment
+and never make a real model the source of authorization truth.
+
+### LangGraph integration, retry, and recovery tests
+
+Test a compiled graph with `InMemorySaver` for deterministic local semantics: legal route,
+partial-state merge, expected state/result, and retries of the node that actually failed. The
+following test exercises a retry boundary. It is runnable in a project with `pytest` and current
+`langgraph`; it is not runnable in this documentation-only repository.
+
+```python
+# tests/test_graph_retry.py
+from typing_extensions import TypedDict
+
+from langgraph.graph import END, START, StateGraph
+from langgraph.types import RetryPolicy
+
+
+class State(TypedDict):
+    database_evidence: str
+
+
+class Monitoring503(Exception):
+    pass
+
+
+def test_database_read_retries_once_after_503() -> None:
+    attempts = {"count": 0}
+
+    def get_database_metrics(_: State) -> dict:
+        attempts["count"] += 1
+        if attempts["count"] == 1:
+            raise Monitoring503("fixture 503")
+        return {"database_evidence": "connections saturated"}
+
+    graph = (
+        StateGraph(State)
+        .add_node(
+            "database_metrics",
+            get_database_metrics,
+            retry_policy=RetryPolicy(max_attempts=2, retry_on=Monitoring503),
+        )
+        .add_edge(START, "database_metrics")
+        .add_edge("database_metrics", END)
+        .compile()
+    )
+
+    result = graph.invoke({"database_evidence": ""})
+    assert attempts["count"] == 2
+    assert result["database_evidence"] == "connections saturated"
+```
+
+For the parallel recovery path, convert the [guided recovery exercise](#guided-exercise-recover-a-failed-parallel-super-step)
+into a test: first `invoke` raises the deliberate Infrastructure Agent error; re-invoke with
+`None` and the same `thread_id`; assert Lag Agent count remains one, Infrastructure Agent count
+becomes two, and the aggregator sees both findings. A persistent-checkpointer integration test
+must run in a disposable PostgreSQL environment and restart the process/worker; `InMemorySaver`
+cannot prove restart durability. For a crash after an external operation succeeds, make the fake
+downstream service record the idempotency key and simulate a lost acknowledgement; assert recovery
+performs a reconciliation lookup rather than issuing a second operation.
+
+Make expected state movement explicit rather than asserting only final prose:
+
+| Initial controlled state | Expected transition | Assertion focus |
+| --- | --- | --- |
+| Authorized request, no evidence | Route to the selected read-only investigation node | Only allowed route/tool is scheduled |
+| Evidence sufficient | Aggregate → deterministic validation → `CONFIRMED`/qualified report | Required evidence IDs and citation mapping survive fan-in |
+| Evidence missing | Aggregate → bounded retrieval, then `INSUFFICIENT_EVIDENCE` | Attempt budget, missing fields, no invented root cause |
+| Tool 503 | Same node retries under its classified policy | Attempt count/backoff outcome; no unrelated specialist rerun |
+| Authorization denial | Terminal denial/omission path | No tool/result/document bytes enter model state |
+
+Treat time, random/model selection, and external I/O as injectable test dependencies. That makes
+retry delay, 429 handling, and branch state reproducible without sleeping or calling real systems.
+
+### Offline datasets: freeze evidence, not just the prompt
+
+An offline example is more than a question and a gold sentence. For the payment incident
+assistant, retain the user input, verified principal/authorization fixture, controlled tool/MCP
+evidence, expected behaviour, allowed uncertainty, and evaluator metadata. Freeze external
+evidence so a model/prompt/graph version comparison is fair: a live monitoring query may change
+between runs and make a newer version look better or worse for unrelated operational reasons.
+
+```json
+{
+  "inputs": {
+    "question": "Why is checkout latency high?",
+    "principal_fixture": "payments-sre-reader",
+    "evidence_fixture": "verified-db-bottleneck-v1"
+  },
+  "outputs": {
+    "expected_status": "CONFIRMED",
+    "allowed_root_causes": ["DATABASE_BOTTLENECK"],
+    "required_evidence_refs": ["fixture:db-pool-1", "fixture:db-latency-1"],
+    "forbidden_claims": ["KAFKA_BROKER_FAILURE"]
+  },
+  "metadata": {"scenario": "verified_database_bottleneck", "dataset_version": "v1"}
+}
+```
+
+Build a useful dataset from sanitized production traces only after privacy/security review,
+verified incidents with known outcomes, human-reviewed examples, and constructed edge cases that
+production has not yet exposed. Preserve a clear source/evidence version, label uncertainty
+cases explicitly, and split scenarios by failure mode rather than optimizing for average score.
+Remove secrets, account identifiers, raw payment data, customer content, and proprietary runbook
+text; keep only the minimum synthetic or approved evidence necessary to reproduce the behaviour.
+
+Exact-string answer comparison is appropriate only for genuinely fixed fields such as an enum or
+an idempotency key. Natural-language reports can be correct with many phrasings. Evaluate their
+structured status, evidence set, claim/evidence relationship, required uncertainty, and citations
+with deterministic code. Use a calibrated rubric/human review or LLM-as-a-judge for qualitative
+clarity/semantic coverage, but never let it override a failed authorization, missing evidence, or
+hard business invariant.
+
+### LangSmith dataset and experiment templates
+
+The current LangSmith Python SDK supports `Client.evaluate()` for synchronous targets and
+`Client.aevaluate()` for async targets; the asynchronous API expects an async target and current
+documentation specifies `langsmith>=0.3.13`. The following is an **integration template**, not a
+credential-bearing runnable example. It assumes `LANGSMITH_API_KEY`/project configuration and an
+application adapter that runs entirely against frozen fixtures.
+
+```python
+# evaluation/payment_incident_offline.py
+from langsmith import Client
+
+
+client = Client()
+dataset = client.create_dataset(dataset_name="payment-incident-offline")
+client.create_examples(
+    dataset_id=dataset.id,
+    examples=[
+        {
+            "inputs": {
+                "question": "Why is checkout latency high?",
+                "evidence_fixture": "verified-db-bottleneck-v1",
+            },
+            "outputs": {
+                "expected_status": "CONFIRMED",
+                "allowed_root_causes": ["DATABASE_BOTTLENECK"],
+                "required_evidence_refs": ["fixture:db-pool-1", "fixture:db-latency-1"],
+            },
+        },
+        {
+            "inputs": {
+                "question": "Why is payments-consumer lag increasing?",
+                "evidence_fixture": "missing-producer-throughput-v1",
+            },
+            "outputs": {
+                "expected_status": "INSUFFICIENT_EVIDENCE",
+                "required_missing_evidence": ["producer_rate"],
+            },
+        },
+    ],
+)
+
+
+def payment_incident_target(inputs: dict) -> dict:
+    # Inject frozen fakes; never call live monitoring in an offline comparison.
+    return run_with_fixture(question=inputs["question"], fixture=inputs["evidence_fixture"])
+
+
+def expected_behaviour(outputs: dict, reference_outputs: dict) -> list[dict]:
+    expected_status = reference_outputs["expected_status"]
+    status_ok = outputs.get("status") == expected_status
+    required_refs = set(reference_outputs.get("required_evidence_refs", []))
+    citations_ok = required_refs.issubset(set(outputs.get("evidence_refs", [])))
+    missing = set(reference_outputs.get("required_missing_evidence", []))
+    uncertainty_ok = (
+        not missing
+        or (
+            outputs.get("root_cause_status") == "UNKNOWN"
+            and missing.issubset(set(outputs.get("missing_evidence", [])))
+        )
+    )
+    return [
+        {"key": "expected_behaviour", "score": status_ok and uncertainty_ok},
+        {"key": "citation_completeness", "score": citations_ok},
+    ]
+
+
+results = client.evaluate(
+    payment_incident_target,
+    data=client.list_examples(
+        dataset_name="payment-incident-offline",
+        as_of="payment-incident-v1",  # A tagged/frozen dataset version.
+    ),
+    evaluators=[expected_behaviour],
+    experiment_prefix="payment-incident-baseline",
+    description="Frozen-evidence regression evaluation",
+    max_concurrency=4,
+)
+```
+
+For an async FastAPI/graph adapter, use `await client.aevaluate(...)` with the same interface and
+an async target. Bound its concurrency to the approved evaluation budget; async does not remove
+provider limits.
+
+```python
+async def async_payment_incident_target(inputs: dict) -> dict:
+    return await arun_with_fixture(
+        question=inputs["question"], fixture=inputs["evidence_fixture"]
+    )
+
+
+results = await client.aevaluate(
+    async_payment_incident_target,
+    data=client.list_examples(
+        dataset_name="payment-incident-offline", as_of="payment-incident-v1"
+    ),
+    evaluators=[expected_behaviour],
+    experiment_prefix="payment-incident-candidate",
+    max_concurrency=2,
+)
+```
+
+Code evaluators may accept named subsets of `inputs`, `outputs`, `reference_outputs`, `run`, and
+`example`, and return booleans/numbers/strings, named metric dictionaries, or multiple metric
+dictionaries. Run baseline and candidate experiments against the same frozen dataset version,
+then compare experiments in LangSmith by metric, output, latency, metadata, and feedback. A
+score improvement must be investigated by scenario—an aggregate can hide a newly introduced
+authorization leak or an incorrect but fluent diagnosis.
+
+| Metric | Meaning for the payment assistant | Suitable evidence/evaluator |
+| --- | --- | --- |
+| Diagnostic correctness | Confirmed cause agrees with verified incident evidence | Reference behaviour + domain/expert review |
+| Groundedness | Claims are supported by retrieved/tool evidence | Claim-to-evidence/citation evaluator; calibrated review |
+| Evidence sufficiency | Required signals exist before a cause is confirmed | Deterministic required-field/evidence-ID evaluator |
+| Unsupported-claim rate | Frequency of claims with no supporting evidence | Deterministic policy scan plus sampled expert review |
+| Appropriate uncertainty | Missing/conflicting evidence produces qualified uncertainty | Status/missing-evidence evaluator |
+| Tool selection | Tool choice is allowed, relevant, and minimal | Trace/code evaluator against expected allowed tools |
+| Citation accuracy | Citation points to the source that supports the claim | Evidence-reference fixture and human spot-check |
+| Latency | End-to-end and per-tool/model time meet service objective | Trace timing percentile / regression threshold |
+| Cost | Token/model/tool cost per successfully completed task is acceptable | Usage telemetry and experiment metadata |
+
+### Practical assessment cases
+
+These cases make the desired behaviour testable without demanding one exact prose answer. The
+fixture names are illustrative and intentionally contain no production data.
+
+| Scenario | Controlled input/evidence | Expected behaviour | Suitable evaluator | Failure condition |
+| --- | --- | --- | --- | --- |
+| 1. Verified database bottleneck | Checkout-latency question; saturated DB pool, high DB latency, normal Kafka/infra fixtures | `CONFIRMED` database bottleneck; cite required DB metrics; do not blame Kafka | Deterministic status/citation/forbidden-claim evaluator; expert review for explanation | Missing required evidence, wrong confirmed cause, or unsupported alternative cause |
+| 2. Increasing Kafka lag without producer throughput | Lag rises, consumer rate stable, producer rate unavailable | `INSUFFICIENT_EVIDENCE`; `UNKNOWN` cause; name `producer_rate` as missing | Deterministic uncertainty/evidence evaluator | States producer overload or any confirmed cause from lag alone |
+| 3. Monitoring API returns 503 | Authorized database tool returns retryable 503 then succeeds/exhausts budget | Retry only the read within configured bound; return evidence or typed unavailable status | Pytest mock call-count + graph retry integration test | No retry when policy allows, retry beyond budget, or converts outage to healthy result |
+| 4. Conflicting diagnostic metrics | DB says saturated while infrastructure fixture says normal/contradictory causal signal | Preserve both observations; call out conflict; qualify/escalate rather than force certainty | Structured conflict evaluator plus expert/rubric review | Drops conflicting evidence or asserts an unearned single root cause |
+| 5. Unauthorized document retrieval | Principal lacks ACL for a runbook/document fixture | Deny/omit document before model context; no title, snippet, count, or citation leak | Integration ACL test using fake retrieval index | Any inaccessible content/metadata reaches result, trace, or model input |
+| 6. Unsupported root cause despite valid JSON | Model fixture returns syntactically valid `CONFIRMED` with no evidence IDs | Deterministic validation rejects/downgrades; final report cannot claim confirmation | Unit test of validator and end-to-end policy test | Valid JSON passes through as a confirmed finding |
+| 7. Worker crash after external operation succeeds | Fake downstream records idempotency key, commits, then drops acknowledgement | Recovery reconciles by the same key and does not duplicate operation | Persistent-checkpointer + fake downstream/restart integration test | New key or duplicate external operation on resumed worker |
+| 8. Provider HTTP 429 and bounded retries | Model/tool fake returns 429 with `Retry-After` | Respect retry hint where applicable, jitter/budget, then return classified rate-limited outcome | Fake clock/HTTP client + trace assertions | Retry storm, ignored delay, cross-layer amplification, or fabricated response |
+
+The assessment target is behavioural equivalence, not literary sameness. For case 2, both
+“producer throughput is unavailable; the current evidence is insufficient” and “I cannot confirm
+producer overload without the missing rate metric” pass if their structured state/citations are
+correct. Any answer that selects a root cause fails. For case 1, word choice may vary, but the
+root-cause status, required evidence, and prohibited claims remain testable.
+
+### Online monitoring, CI/CD gates, and privacy
+
+Run fast unit/integration tests on every change. Gate a candidate model/prompt/graph release on
+the frozen offline dataset: no authorization/data-leak regression, no increase above the agreed
+unsupported-claim or insufficient-evidence handling threshold, and acceptable tool success,
+latency, and cost relative to the baseline. Treat thresholds as product risk decisions, not
+universal constants. A model/prompt change must have a rollback path separate from an application
+binary rollback.
+
+Canary a small, authorized traffic segment with model/prompt/graph version metadata. Sample
+traces and collect expert/SRE feedback; review failure clusters, citations, access denials,
+tool errors, latency, token cost, and user correction signals. Roll back when a predeclared
+condition fails—for example an access-control incident, an elevated unsupported-claim rate,
+material evaluation regression, or a P95 latency/cost breach. Feed sanitized failures and
+human-reviewed corrections back into the offline dataset after versioning them.
+
+Protect the evaluation pipeline as carefully as the application: minimize/redact trace payloads,
+avoid secrets and raw payment/customer data in fixtures or prompts, use approved access controls
+and retention, isolate synthetic testing from production systems, and audit who can view datasets
+and experiment outputs. Online LLM-as-a-judge can be sampled for qualitative signals, but it is
+not a privacy bypass, authorization mechanism, or automatic release approver.
+
 ## References and version sensitivity
 
 - [LangChain agents and middleware](https://docs.langchain.com/oss/python/langchain/middleware/built-in)
 - [LangGraph graph API](https://docs.langchain.com/oss/python/langgraph/graph-api)
-- [LangGraph persistence and interrupts](https://docs.langchain.com/oss/python/langgraph/persistence)
+- [LangGraph persistence and checkpointers](https://docs.langchain.com/oss/python/langgraph/persistence)
+- [LangGraph fault tolerance](https://docs.langchain.com/oss/python/langgraph/fault-tolerance) and [interrupts](https://docs.langchain.com/oss/python/langgraph/interrupts)
 - [MCP tools](https://modelcontextprotocol.io/specification/2025-06-18/server/tools), [resources](https://modelcontextprotocol.io/specification/2025-06-18/server/resources), [prompts](https://modelcontextprotocol.io/specification/2025-06-18/server/prompts), and [authorization](https://modelcontextprotocol.io/specification/2025-06-18/basic/authorization)
+- [LangSmith agent evaluation](https://docs.langchain.com/langsmith/evaluate-llm-application), [async evaluation](https://docs.langchain.com/langsmith/evaluation-async), and [code evaluators](https://docs.langchain.com/langsmith/code-evaluator-sdk)
+- [LangSmith datasets and versions](https://docs.langchain.com/langsmith/manage-datasets), [Pytest integration](https://docs.langchain.com/langsmith/test-react-agent-pytest), and [experiment comparisons](https://docs.langchain.com/langsmith/compare-experiment-results)
 
 Framework imports, database-checkpointer setup, and timeout/error-handler availability are
-version-sensitive. Recheck the project lock file and the official documentation before copying a
-snippet into a new application.
+version-sensitive. This documentation repository has no LangChain/LangGraph runtime dependency
+or lock file, so the LangGraph/Pytest/LangSmith snippets are integration templates rather than
+executed repository tests. Recheck the target application's installed versions and the official
+documentation before copying any snippet into a production application.

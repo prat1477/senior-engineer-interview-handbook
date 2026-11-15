@@ -409,8 +409,8 @@ nav:
       - "Spring Boot internals, transactions, JPA, and JDBC": spring-microservices/03-spring-boot-internals-transactions-jpa.md
   - Agentic AI:
       - Curriculum: agentic-ai/index.md
-      - "Engineering Mastery — foundations and reliability": agentic-ai/01-agentic-ai-foundations-and-production-reliability.md
-      - "Interview Companion — foundations and reliability": books/02-interview-companion/agentic-ai/agentic-ai-foundations-and-production-reliability.md
+      - "Engineering Mastery — foundations, architecture, and reliability": agentic-ai/01-agentic-ai-foundations-and-production-reliability.md
+      - "Interview Companion — foundations and architecture": books/02-interview-companion/agentic-ai/agentic-ai-foundations-and-production-reliability.md
   - Distributed systems:
       - distributed-systems/index.md
       - "Interview cheat sheet": books/02-interview-companion/distributed-systems/module-visual-quick-reference.md

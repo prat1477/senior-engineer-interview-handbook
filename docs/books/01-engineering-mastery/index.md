@@ -45,7 +45,7 @@ AI-runtime, and Java production-reliability material without pretending to be a 
 
 | Topic | Canonical lesson |
 | --- | --- |
-| Agent foundations, tools, MCP, RAG, LangChain/LangGraph, security, multi-agent workflows, and reliability | [Agentic AI foundations and production reliability](../../agentic-ai/01-agentic-ai-foundations-and-production-reliability.md) |
+| LLMs/embeddings, tools, MCP, RAG, LangChain/LangGraph, durable recovery, capacity, evaluation, and reliability | [Agentic AI foundations, architecture, and production reliability](../../agentic-ai/01-agentic-ai-foundations-and-production-reliability.md) |
 
 ## LLD (module 05-lld)
 
