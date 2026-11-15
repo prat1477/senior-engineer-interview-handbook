@@ -5,7 +5,7 @@ status: covered
 audience: advanced
 tags: [concurrency, lesson-23, ai]
 created: 2026-10-25
-updated: 2026-10-25
+updated: 2026-11-15
 ---
 
 # Lesson 23 — AI-System Concurrency
@@ -36,5 +36,7 @@ Backend patterns around **concurrent model/provider calls** — not product-spec
 - Storing large responses in `ThreadLocal` on many VTs.
 
 ## Cross-links
+
+- [Agentic AI foundations and production reliability](../agentic-ai/01-agentic-ai-foundations-and-production-reliability.md) — tool/agent lifecycle, RAG, LangGraph, authorization, retries, and idempotency. This lesson remains the Java backend capacity-control complement.
 
 - [Lesson 22 — Rate vs concurrency](22-backend-concurrency-scenarios.md)

@@ -5,7 +5,7 @@ status: in-progress
 audience: all
 tags: [tracking, mastery]
 created: 2026-11-07
-updated: 2026-11-08
+updated: 2026-11-15
 ---
 
 # Mastery Matrix
@@ -29,7 +29,7 @@ Scores:
 
 A topic is **Mastered** only when all four dimensions are 3. One mastered topic does not master a module.
 
-Assessed **2026-11-08**. These scores are that session only. There is no scheduled review date.
+Assessed **2026-11-08**, with Agentic AI reasoning evidence added **2026-11-15**. These scores are session-specific. There is no scheduled review date.
 
 | Topic | Concept | Recall | Implementation | Interview | Mastered |
 | --- | ---: | ---: | ---: | ---: | --- |
@@ -42,6 +42,8 @@ Assessed **2026-11-08**. These scores are that session only. There is no schedul
 | Java Enums | 3 | 3 | Not assessed | 3 | No; implementation was deliberately not assessed |
 | Java Annotations and Reflection | 3 | 3 | Not assessed | 3 | No; implementation was not required |
 | Spring IoC and Dependency Injection | Pending assessment | Pending assessment | Not assessed | Pending assessment | No; conceptual lesson coverage only |
+| Agentic AI foundations, tools, MCP, RAG, and security | 3 | 2 | Not assessed | 2 | No; conceptual study and architecture reasoning, not independent implementation |
+| LangGraph state, reducers, subgraphs, and bounded reliability loops | 3 | 2 | Not assessed | 2 | No; good reasoning demonstrated; complete Python graph not independently verified |
 
 ## What each score is based on
 
@@ -54,6 +56,8 @@ Assessed **2026-11-08**. These scores are that session only. There is no schedul
 - **Java Enums.** The user demonstrated singleton semantics, fields and constructors, mutable shared state and contention, CAS / `AtomicInteger` / `LongAdder`, built-in APIs, Jackson handling, explicit codes, and the boundary between fixed enums and dynamic provider models. A standalone implementation was deliberately not assessed.
 - **Java Annotations and Reflection.** The user demonstrated annotation metadata and meta-annotations, reflection and annotation processing, and Spring AOP transaction interception, self-invocation, and rollback behavior. Implementation was not required for this lesson.
 - **Spring IoC and Dependency Injection.** The lesson is documented as conceptually covered. No reliable independent-recall, senior-reasoning, or implementation assessment record was supplied, so those dimensions remain pending; implementation assessment is separate from conceptual completion.
+- **Agentic AI foundations, tools, MCP, RAG, and security.** Conceptual reasoning and explanation were strong enough for a 3/2/2 evidence record; that is not production experience. Implementation remains deliberately unassessed until an independent, tested Python exercise exists.
+- **LangGraph state, reducers, subgraphs, and bounded reliability loops.** The demonstrated reasoning covered partial updates, fan-out/fan-in, partial failures, limits, and retry classification. It does not establish independent fluency with a full graph, persistence, or deployment.
 
 ## Known gaps (not future dates)
 
@@ -61,5 +65,6 @@ Assessed **2026-11-08**. These scores are that session only. There is no schedul
 - OOP and interfaces were not implemented independently.
 - Composition was reviewed in a Spring-style service, not scored as unaided implementation.
 - No topic above is evidence that Module 1 or Module 2 as a whole is mastered.
+- Agentic AI scores are not evidence of a production RAG implementation, a completed end-to-end LangGraph application, or organizational AI ownership.
 
 Lessons: [Module 1](../books/01-engineering-mastery/core-java/module-01-java-object-model/index.md), [Module 2](../books/01-engineering-mastery/core-java/module-02-equals-and-hashcode/index.md).

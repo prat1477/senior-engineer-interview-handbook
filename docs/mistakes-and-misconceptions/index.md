@@ -5,7 +5,7 @@ status: draft
 audience: advanced
 tags: [revision, misconceptions]
 created: 2026-10-15
-updated: 2026-11-14
+updated: 2026-11-15
 ---
 
 # Mistakes, Misconceptions, and Revision Items
@@ -116,6 +116,19 @@ Correctly reasoned after clarification: debit and credit share one JDBC transact
 together on a database error; checked exceptions commit by default; managed entities do not need
 an extra `save()` for dirty checking; Hibernate `@Version` uses a version predicate; and a
 cross-bean `REQUIRES_NEW` scope has an independent physical outcome.
+
+## Agentic AI clarification and revision prompts (2026-11-15)
+
+These items capture important corrections made during conceptual study. They are not claims of production AI implementation.
+
+| Topic | Misconception to avoid | Correct understanding | Revision link |
+| --- | --- | --- | --- |
+| Tool calling | Binding a tool means the model executes it | The model proposes structured arguments; trusted code validates, authorizes, dispatches, and returns a result | [Tool execution boundary](../agentic-ai/01-agentic-ai-foundations-and-production-reliability.md#2-tool-calling-a-proposal-is-not-execution) |
+| MCP | MCP automatically supplies backend authorization | MCP standardizes selected AI integrations; host, dispatcher, and downstream service still enforce access | [MCP](../agentic-ai/01-agentic-ai-foundations-and-production-reliability.md#3-mcp-standardized-integration-not-automatic-access-control) |
+| Embeddings | A vector can be decoded into the original document | Vectors locate separately stored original text, metadata, and citations | [RAG](../agentic-ai/01-agentic-ai-foundations-and-production-reliability.md#4-rag-is-retrieval-architecture) |
+| Structured output | Schema-valid means factual, authorized, and business-safe | Schema validates shape; evidence, policy, and business validation remain | [Structured output](../agentic-ai/01-agentic-ai-foundations-and-production-reliability.md#5-structured-output-and-the-security-boundary) |
+| Checkpoints | Persisting state guarantees exactly-once side effects | An interrupted node can rerun; use idempotency keys and reconciliation | [Checkpoints](../agentic-ai/01-agentic-ai-foundations-and-production-reliability.md#7-checkpoints-and-human-approval) |
+| Timeouts | Timeout proves an operation failed, so retry is safe | Caller outcome may be unknown; reconcile mutating actions before retrying | [Timeout/idempotency](../agentic-ai/01-agentic-ai-foundations-and-production-reliability.md#11-retries-timeouts-and-idempotency) |
 
 ## Personal revision queue
 

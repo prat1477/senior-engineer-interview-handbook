@@ -11,8 +11,8 @@ Update this file after each study session. Status meanings:
 | **Deferred** | Belongs to a later curriculum (e.g. deep concurrency internals during Collections) |
 | **Needs revision** | Studied but you want another pass |
 
-**Last updated:** 2026-11-14
-**Current position:** Spring Boot internals, transaction propagation, JPA/Hibernate state, optimistic locking, batch processing, JDBC transactions, and cache consistency are **discussed / conceptually understood**; independent implementation and mixed-mock assessment remain pending. The next technical topic is **Spring Security / OAuth2 Resource Server / JWT verification and authorization**. [DSA arrays and hash maps](docs/dsa/index.md) remain planned. Java Records are **Covered** in [Module 2 Lesson 2](docs/books/01-engineering-mastery/core-java/module-02-equals-and-hashcode/02-inheritance-records-and-equality.md); Core Java Modules 2–9 stay **Covered**. [Java concurrency](docs/concurrency/index.md) lessons **1–24 documented** (handbook pass; not marked newly complete). Week 1 plan: [week-01](docs/week-01-core-java-spring.md). Skill scores: [mastery matrix](docs/tracking/mastery-matrix.md).
+**Last updated:** 2026-11-15
+**Current position:** Agentic AI foundations—LLM/application boundaries, tools, MCP, RAG, structured output, security, LangChain/LangGraph, multi-agent coordination, evaluation, bounded loops, retries, and timeout/idempotency reasoning—are **discussed / conceptually understood**. Independent Python implementation and end-to-end agent validation remain pending. Spring Security / OAuth2 Resource Server / JWT verification and authorization also remains an undelivered dedicated lesson. See [the Agentic AI track](docs/agentic-ai/index.md) and [mastery matrix](docs/tracking/mastery-matrix.md).
 
 ### Three-book rewrite (layout vs depth)
 
@@ -213,6 +213,7 @@ Coverage below is lesson status. Scores are in the [mastery matrix](docs/trackin
 
 | Track | Status |
 | --- | --- |
+| Agentic AI | **In progress** ([foundations, tools, MCP, RAG, LangChain/LangGraph, security, multi-agent coordination, and reliability](docs/agentic-ai/index.md) **discussed / conceptually understood**; independent Python implementation, end-to-end graph, deployment, and organizational project claims remain pending/not established) |
 | Spring Boot and microservices | **In progress** ([IoC / DI](docs/spring-microservices/01-ioc-and-dependency-injection.md), [production PR review / caching](docs/spring-microservices/02-production-pr-review-caching-and-resilience.md), and [internals / transactions / JPA / JDBC](docs/spring-microservices/03-spring-boot-internals-transactions-jpa.md) **Explained and understood**; Spring Security/JWT and independent validation remain pending) |
 | Distributed systems and system design | **In progress** ([DB concurrency](docs/distributed-systems/database-concurrency-and-isolation.md), [locks / Scylla](docs/distributed-systems/distributed-locks-fencing-and-scylladb.md), and [database scaling / CQRS](docs/distributed-systems/database-scaling-replication-and-cqrs.md) **Explained and understood**; broader design track **Planned**) |
 | Kafka | **In progress** ([ordering, idempotency, and outbox foundations](docs/kafka/index.md) documented; tuning and implementation practice pending) |
@@ -276,7 +277,24 @@ This documents conceptual work without upgrading it to independently demonstrate
 | Spring JDBC transactions and PostgreSQL error/savepoint semantics | **Discussed / conceptually understood** | Hands-on failure-path implementation and database validation. |
 | Caffeine + Redis L1/L2, stale-fill race, and invalidation limits | **Discussed / conceptually understood** | Independently design/test the chosen freshness and fan-out protocol. |
 
-**Next session:** Spring Security / OAuth2 Resource Server / JWT verification and authorization.
+**Follow-up topic retained:** Spring Security / OAuth2 Resource Server / JWT verification and authorization.
+
+## November 15 Agentic AI foundations update
+
+This documents architecture learning and reasoning evidence without converting it into production experience or independently verified implementation.
+
+| Area | Evidence-based status | What remains |
+| --- | --- | --- |
+| LLM/application boundary, tool calling, MCP, RAG, and structured outputs | **Discussed / conceptually understood** | Implement a minimal authorized read-only LangChain tool agent. |
+| Prompt injection, trusted identity, authorization, and human approval | **Discussed / conceptually understood** | Build an approval/resume exercise with permission revalidation. |
+| `StateGraph`, partial state updates, conditional edges, reducers, subgraphs, fan-out/fan-in | **Good conceptual reasoning demonstrated** | Implement and explain a complete graph independently. |
+| Partial failures, aggregator evidence, semantic/domain evaluation, LLM-as-a-judge limits | **Good conceptual reasoning demonstrated** | Produce and test typed specialist outputs and an evaluation rubric. |
+| Bounded investigation loops, retry classification, timeout/idempotency | **Good conceptual reasoning demonstrated** | Implement bounded budgets, persistence, reconciliation, and fault tests. |
+| Production AI deployment or organizational RAG implementation | **Not established** | Do not claim this experience without verified work and evidence. |
+
+**Independent practice queue:** minimal LangChain tool-calling agent; LangGraph conditional routing; parallel reducer branches; bounded investigation loop; persistent checkpointer and HITL approval; fault/retry handling; independent architecture interview exercise.
+
+**Next session:** API timeout/idempotency follow-up; focused Spring Boot resilience toolkit; remaining Agentic AI production reliability; engineering story preparation; independent Python/Java coding; complete system-design practice and mock interview.
 
 ## Spark Handbook alignment
 

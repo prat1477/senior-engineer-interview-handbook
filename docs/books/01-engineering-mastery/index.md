@@ -5,7 +5,7 @@ status: covered
 audience: practitioner
 tags: [book, mastery, java]
 created: 2026-10-18
-updated: 2026-11-14
+updated: 2026-11-15
 ---
 
 # Book 1 — Core Java Engineering Mastery
@@ -37,6 +37,15 @@ duplicating them inside the Core Java module tree.
 | --- | --- |
 | Production PR review, caching, and resilience | [Cache design and multi-pod behaviour](../../spring-microservices/02-production-pr-review-caching-and-resilience.md) |
 | Boot internals, transactions, JPA/Hibernate, batching, and JDBC | [Spring internals and persistence](../../spring-microservices/03-spring-boot-internals-transactions-jpa.md) |
+
+## Agentic AI (canonical Engineering Mastery lesson)
+
+The Agentic AI unit is maintained in its own curriculum so it can cross-reference Python,
+AI-runtime, and Java production-reliability material without pretending to be a Core Java module.
+
+| Topic | Canonical lesson |
+| --- | --- |
+| Agent foundations, tools, MCP, RAG, LangChain/LangGraph, security, multi-agent workflows, and reliability | [Agentic AI foundations and production reliability](../../agentic-ai/01-agentic-ai-foundations-and-production-reliability.md) |
 
 ## LLD (module 05-lld)
 

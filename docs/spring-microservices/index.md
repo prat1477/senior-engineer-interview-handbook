@@ -5,7 +5,7 @@ status: in-progress
 audience: advanced
 tags: [spring, microservices]
 created: 2026-10-15
-updated: 2026-11-14
+updated: 2026-11-15
 ---
 
 # Spring Boot and Microservices
@@ -50,3 +50,17 @@ updated: 2026-11-14
 | [Spring Boot internals, transactions, JPA, and batch processing](03-spring-boot-internals-transactions-jpa.md) | Startup/lifecycle, proxy interception, propagation, persistence context, `@Version`, batching, JDBC, and PostgreSQL failure boundaries | **Discussed / conceptually understood**; independent mixed mock and implementation pending |
 
 Cross-links: [Kafka](../kafka/index.md), [Distributed systems](../distributed-systems/index.md), [database scaling](../distributed-systems/database-scaling-replication-and-cqrs.md).
+
+## Planned Java/Spring reliability revision — not yet a completed lesson
+
+This checklist records the bridge from [Agentic AI production reliability](../agentic-ai/01-agentic-ai-foundations-and-production-reliability.md). It is **planned revision**, not evidence of completed study or implementation.
+
+| Area | Follow-up checklist |
+| --- | --- |
+| Resilience4j / Spring Cloud Circuit Breaker | Retry, Circuit Breaker `CLOSED` / `OPEN` / `HALF_OPEN`, Bulkhead, Rate Limiter, `TimeLimiter`, fallback |
+| Spring Retry | `@Retryable`, `@Recover`, `RetryTemplate`, exception classification, AOP self-invocation |
+| Spring Kafka | `DefaultErrorHandler`, `@RetryableTopic`, DLT, idempotency and ordering |
+| HTTP / database calls | Connection vs response timeouts, retry ordering, idempotency keys, status reconciliation |
+| Operations | Spring Boot Actuator, Micrometer, request IDs, retry/circuit/timeout metrics |
+
+Keep these layers distinct: Java semaphores bound concurrent work, Resilience4j bulkheads protect a downstream, rate limiting controls admission over time, and agent-runtime retries repeat a failed tool/node. They can cooperate but are not substitutes.

@@ -132,6 +132,7 @@ nav:
       - Book 3 — Production Playbook: books/03-production-playbook/index.md
       - "Spring production (Companion)": books/02-interview-companion/spring-microservices/production-caching-and-resilience.md
       - "Spring transactions and JPA (Companion)": books/02-interview-companion/spring-microservices/spring-boot-internals-transactions-jpa.md
+      - "Agentic AI (Companion)": books/02-interview-companion/agentic-ai/agentic-ai-foundations-and-production-reliability.md
       - "M1 Object model (Mastery)":
           - books/01-engineering-mastery/core-java/module-01-java-object-model/index.md
           - "01-oop-principles.md": books/01-engineering-mastery/core-java/module-01-java-object-model/01-oop-principles.md
@@ -406,6 +407,10 @@ nav:
       - "Spring Core L1 - IoC and DI": spring-microservices/01-ioc-and-dependency-injection.md
       - "Production PR review, caching, and resilience": spring-microservices/02-production-pr-review-caching-and-resilience.md
       - "Spring Boot internals, transactions, JPA, and JDBC": spring-microservices/03-spring-boot-internals-transactions-jpa.md
+  - Agentic AI:
+      - Curriculum: agentic-ai/index.md
+      - "Engineering Mastery — foundations and reliability": agentic-ai/01-agentic-ai-foundations-and-production-reliability.md
+      - "Interview Companion — foundations and reliability": books/02-interview-companion/agentic-ai/agentic-ai-foundations-and-production-reliability.md
   - Distributed systems:
       - distributed-systems/index.md
       - "Interview cheat sheet": books/02-interview-companion/distributed-systems/module-visual-quick-reference.md

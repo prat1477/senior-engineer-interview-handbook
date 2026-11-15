@@ -4,7 +4,7 @@ description: Fan-out, quotas, timeouts, bulkheads for model calls.
 status: covered
 audience: advanced
 tags: [interview, companion, concurrency, lesson-23]
-updated: 2026-10-25
+updated: 2026-11-15
 ---
 
 # Companion 23 — AI-System Concurrency
@@ -84,6 +84,8 @@ Payments or order processing on more than one instance: apply this lesson at the
 - **429** — **4** limits: **2** rate+concurrency, **9** = respect Retry-After (mnemonic stretch).
 
 ## Cross-links
+
+- [Agentic AI foundations quick revision](../agentic-ai/agentic-ai-foundations-and-production-reliability.md) — tools, RAG, workflow state, and retry safety.
 
 - [Companion 16 — Semaphore](16-coordination-primitives.md)
 - [Companion 22 — Coalescing](22-backend-concurrency-scenarios.md)

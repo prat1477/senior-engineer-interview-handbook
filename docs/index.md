@@ -21,7 +21,8 @@ Modules 1–10 you already completed elsewhere.
 2. Open the fixed [14-day roadmap](14-day-roadmap.md).
 3. Core Java: [The Three Books](books/index.md). Module 1 object-model lessons are in progress (records still planned). Modules 2–9 are covered.
    Legacy [`docs/java/`](java/index.md) URLs stub to the books.
-4. Track honesty in [PROGRESS.md](PROGRESS.md).
+4. Study [Agentic AI foundations](agentic-ai/index.md) for tool, RAG, graph, security, and reliability concepts; hands-on implementation remains separate.
+5. Track honesty in [PROGRESS.md](PROGRESS.md).
 
 ## Reading map
 
@@ -33,6 +34,7 @@ flowchart TD
   CONC[Concurrency]
   LLD[LLD module 05]
   SPRING[Spring / microservices]
+  AGENT[Agentic AI]
   KAFKA[Kafka]
   DIST[Distributed systems]
   DATA[Data engineering]
@@ -46,6 +48,7 @@ flowchart TD
   JAVA --> CONC
   CONC --> LLD
   LLD --> SPRING
+  SPRING --> AGENT
   SPRING --> KAFKA
   KAFKA --> DIST
   DIST --> DATA
