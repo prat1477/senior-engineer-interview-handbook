@@ -10,7 +10,8 @@ updated: 2026-10-15
 
 # Distributed Systems and System Design
 
-**Status: In progress** — supporting pages added; full scenario lessons still planned.
+**Status: In progress** — supporting pages and one worked location-dashboard scenario are
+documented; broader design practice remains in progress.
 
 **Interview cheat sheet (diagrams):** [Book 2 distributed quick reference](../books/02-interview-companion/distributed-systems/module-visual-quick-reference.md).
 
@@ -21,6 +22,7 @@ updated: 2026-10-15
 | [Database concurrency and isolation](database-concurrency-and-isolation.md) | Locks, MVCC, atomic SQL |
 | [Distributed locks, fencing, ScyllaDB](distributed-locks-fencing-and-scylladb.md) | Leases, LWT, hot partitions |
 | [Database scaling, replication, and CQRS](database-scaling-replication-and-cqrs.md) | Read replicas, WAL, physical/logical replication, CQRS, partitioning/sharding |
+| [Latest vehicle location dashboard](latest-vehicle-location-dashboard.md) | Live telemetry, offline replay, accepted-change cursors, dashboard freshness |
 
 Payment idempotency depth: [Concurrency L22](../concurrency/22-backend-concurrency-scenarios.md), [M8 idempotency](../books/01-engineering-mastery/core-java/module-08-exception-handling/03-production-spring-retries-idempotency.md).
 
@@ -45,12 +47,15 @@ Payment idempotency depth: [Concurrency L22](../concurrency/22-backend-concurren
   by access pattern, consistency, query flexibility, growth, hot partitions, durability, and
   operations. This is a later HLD lesson, not a near-term calendar item.
 
-## Design scenarios (planned deep dives)
+## Design scenarios
 
 | Scenario | Focus |
 | --- | --- |
 | Payment processing | ACID vs eventual consistency, idempotent payments, reconciliation |
 | Real-time transactions / fraud | Stream ingestion, rules engine, low-latency paths, false positives |
 | Data-platform architecture | Ingestion, lakehouse layers, batch vs stream, SLAs |
+| [Latest vehicle location dashboard](latest-vehicle-location-dashboard.md) | Live vs replay lanes, latest-state correctness, snapshot recovery, freshness |
 
-Lessons will be added as studied — not marked Covered until authored.
+The dashboard is a **coached design exercise**, not an independent mock or evidence that the full
+system-design track is covered. Progress and the next practice gap are recorded in the root
+[progress tracker](../PROGRESS.md).

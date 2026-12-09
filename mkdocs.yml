@@ -417,6 +417,7 @@ nav:
       - Database concurrency: distributed-systems/database-concurrency-and-isolation.md
       - Locks and ScyllaDB: distributed-systems/distributed-locks-fencing-and-scylladb.md
       - Database scaling, replication, and CQRS: distributed-systems/database-scaling-replication-and-cqrs.md
+      - Latest vehicle location dashboard: distributed-systems/latest-vehicle-location-dashboard.md
   - Kafka: kafka/index.md
   - Data engineering:
       - data-engineering/index.md
